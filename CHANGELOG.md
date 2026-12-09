@@ -4,6 +4,8 @@
 
 ### Added
 
+- Skill `dashboard-request-document-review`: put an ADR, spec or other document on the dashboard for the owner's
+  Approve / Request changes, with the full text readable there.
 - Default answers for single-choice, multiple-choice, free-text and approval questions (shown, never submitted;
   ADR 0011).
 - Tracked fields on cards, comments and attachments on records, filters by field value (ADR 0012).

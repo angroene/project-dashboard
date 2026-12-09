@@ -430,3 +430,38 @@ describe("concurrency and persistence", () => {
     expect((await t2.call<ProgressResponse>("GET", `${A}/progress`)).body.overallPercent).toBe(77);
   });
 });
+
+describe("document review (skill dashboard-request-document-review)", () => {
+  it("publishes a document as an approval question with its file, needs a reason to reject, and asks again on a new revision", async () => {
+    const t = await setup();
+    const doc = "# ADR 0007: Keep both copies\n\nOn a sync conflict keep both copies.";
+    const mp = multipartBody([{ name: "file", filename: "0007-keep-both.md", content: Buffer.from(doc), type: "text/markdown" }]);
+    const up = await t.app.inject({ method: "POST", url: `${A}/uploads`, payload: mp.payload, headers: mp.headers });
+    expect(up.statusCode).toBe(201);
+    const uploadId = up.json().attachments[0].attachmentId as string;
+    const review = (rev: number, body: string) => ({
+      recordType: "question", title: "Review ADR 0007: keep both copies", status: "open", requiresResponse: true, questionRevision: rev,
+      summary: `Version ${rev}`, bodyMarkdown: `**What to check:** is the rule clear?\n\n---\n\n${body}`,
+      attachments: [{ uploadId, title: "0007-keep-both.md" }],
+      answerSchema: { type: "approval", allowRationale: true, requireRationaleOnReject: true },
+    });
+    expect((await t.call("PUT", `${A}/records/LNT-DR-ADR-0007`, { sectionId: "qs", record: review(1, doc) })).status).toBe(201);
+    const d = await t.call<RecordDetail>("GET", `${A}/records/LNT-DR-ADR-0007`);
+    expect(d.body.bodyMarkdown).toContain("On a sync conflict keep both copies.");
+    expect(d.body.attachments[0]).toMatchObject({ id: uploadId, mimeType: "text/markdown", available: true });
+
+    const reject = (rationale?: string) => t.call("POST", `${A}/questions/LNT-DR-ADR-0007/answers`, {
+      questionRevision: 1, idempotencyKey: rationale ? "docreview-with-reason" : "docreview-no-reason",
+      answers: [{ fieldId: "response", kind: "approval", decision: "reject", ...(rationale ? { rationale } : {}) }],
+    });
+    expect((await reject()).status).toBe(422);
+    expect((await reject("Name the rejected alternative")).status).toBe(201);
+
+    // A revised document with the same schema but no new revision keeps the old answer; raising the revision asks again.
+    expect((await t.call("PUT", `${A}/records/LNT-DR-ADR-0007`, { sectionId: "qs", record: review(2, `${doc}\n\nRejected: last write wins.`) })).status).toBe(200);
+    const again = await t.call("POST", `${A}/questions/LNT-DR-ADR-0007/answers`, {
+      questionRevision: 2, idempotencyKey: "docreview-approve-2", answers: [{ fieldId: "response", kind: "approval", decision: "approve" }],
+    });
+    expect(again.status).toBe(201);
+  });
+});
