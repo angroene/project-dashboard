@@ -57,6 +57,7 @@ export interface RecordEntry {
     answerType?: string;
     dueAt?: string;
     taskId?: string;
+    repeatable: boolean;
   };
 }
 
@@ -244,6 +245,8 @@ export class Store extends EventEmitter {
     if (r.recordType !== "question" || !r.question) return undefined;
     if (r.status === "closed" || r.status === "withdrawn") return "closed";
     if (!r.question.requiresResponse) return "informational";
+    // A feedback box is either open for more answers or closed; its answers never make it "answered".
+    if (r.question.repeatable) return r.status === "open" ? "feedback" : "closed";
     if (r.status === "processed") return "processed";
     const claim = p.claims.get(claimKey(r.id, r.question.revision));
     if (claim) {
@@ -284,7 +287,7 @@ export class Store extends EventEmitter {
   inAttentionHistory(r: RecordEntry, g: AttentionGroup): boolean {
     switch (g) {
       case "actions": return r.requiresAction;
-      case "questions": return !r.requiresAction && r.recordType === "question" && !!r.question?.requiresResponse;
+      case "questions": return !r.requiresAction && r.recordType === "question" && !!r.question?.requiresResponse && !r.question.repeatable;
       case "responses": return !r.requiresAction && r.recordType === "question" && (r.notifyUser || !r.question?.requiresResponse);
       case "updates": return !r.requiresAction && r.recordType !== "question" && r.notifyUser;
     }
@@ -794,6 +797,7 @@ function entryFromRecord(rec: AnyRecord, sectionId: string, file: string, sectio
       answerType: rec.answerSchema?.type,
       dueAt: rec.dueAt,
       taskId: rec.taskId,
+      repeatable: rec.repeatable,
     };
     if (rec.requiresResponse && !e.actions.includes("respond")) e.actions = [...e.actions, "respond"];
   }

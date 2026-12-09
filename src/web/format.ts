@@ -69,6 +69,7 @@ export type Tone = "neutral" | "warn" | "ok" | "danger" | "info";
 
 export const UI_STATE: Record<QuestionUiState, { label: string; tone: Tone }> = {
   "needs-response": { label: "Needs response", tone: "warn" },
+  feedback: { label: "Feedback box", tone: "neutral" },
   submitted: { label: "Submitted · Awaiting pickup", tone: "info" },
   processing: { label: "Processing", tone: "info" },
   processed: { label: "Processed", tone: "ok" },

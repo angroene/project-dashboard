@@ -371,6 +371,11 @@ export const QuestionRecord = z.object({
   questionRevision: z.number().int().min(1).default(1),
   dueAt: IsoTime.optional(),
   answerSchema: AnswerSchema.optional(),
+  /**
+   * A feedback box: while the question is open it takes any number of answers, each queued on its own, and it never
+   * counts as needing a response.
+   */
+  repeatable: z.boolean().default(false),
 });
 export type QuestionRecord = z.infer<typeof QuestionRecord>;
 
@@ -390,6 +395,9 @@ export const AnyRecord = z.discriminatedUnion("recordType", [
 ]).superRefine((r, ctx) => {
   if (r.recordType === "question" && r.requiresResponse && !r.answerSchema) {
     ctx.addIssue({ code: "custom", message: "requiresResponse=true needs answerSchema", path: ["answerSchema"] });
+  }
+  if (r.recordType === "question" && r.repeatable && !r.requiresResponse) {
+    ctx.addIssue({ code: "custom", message: "repeatable=true needs requiresResponse=true", path: ["repeatable"] });
   }
   if (r.recordType === "question" && r.answerSchema) {
     for (const e of defaultErrors(r.answerSchema)) {

@@ -465,3 +465,72 @@ describe("document review (skill dashboard-request-document-review)", () => {
     expect(again.status).toBe(201);
   });
 });
+
+describe("feedback box (repeatable question)", () => {
+  const box = (extra: Record<string, unknown> = {}) => ({
+    recordType: "question", title: "Feedback on the map", status: "open", requiresResponse: true, questionRevision: 1, repeatable: true,
+    answerSchema: { type: "free-text", multiline: true }, ...extra,
+  });
+  const send = (t: Awaited<ReturnType<typeof setup>>, key: string, text: string) =>
+    t.call<{ answerId: string; replayed: boolean }>("POST", `${A}/questions/LNT-FB-1/answers`, {
+      questionRevision: 1, idempotencyKey: key, answers: [{ fieldId: "response", kind: "text", text }],
+    });
+
+  it("takes any number of answers, each queued on its own, and never needs a response", async () => {
+    const t = await setup();
+    expect((await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() })).status).toBe(201);
+    const before = (await t.call<ProjectsResponse>("GET", "/api/projects")).body.projects.find((p) => p.id === "alpha")!;
+
+    const first = await send(t, "feedback-one", "The bridge is too dark");
+    const second = await send(t, "feedback-two", "Move the crates off the path");
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body.answerId).not.toBe(first.body.answerId);
+    // A retry with the same key is the same answer, not a third one.
+    const replay = await send(t, "feedback-one", "The bridge is too dark");
+    expect(replay.body).toMatchObject({ answerId: first.body.answerId, replayed: true });
+
+    const d = await t.call<RecordDetail>("GET", `${A}/records/LNT-FB-1`);
+    expect(d.body.question?.uiState).toBe("feedback");
+    const after = (await t.call<ProjectsResponse>("GET", "/api/projects")).body.projects.find((p) => p.id === "alpha")!;
+    expect(after.awaitingResponse).toBe(before.awaitingResponse);
+
+    const claimed: string[] = [];
+    for (;;) {
+      const c = await t.call<{ answerId: string; questionId: string }>("POST", `${A}/queue/claim`, { owner: "w" });
+      if (c.status === 204) break;
+      expect(c.body.questionId).toBe("LNT-FB-1");
+      claimed.push(c.body.answerId);
+    }
+    expect(claimed.sort()).toEqual([first.body.answerId, second.body.answerId].sort());
+  });
+
+  it("stops taking answers once the producer closes it", async () => {
+    const t = await setup();
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() });
+    expect((await send(t, "feedback-open", "one")).status).toBe(201);
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box({ status: "closed" }) });
+    expect((await send(t, "feedback-closed", "two")).status).toBe(409);
+    expect((await t.call<RecordDetail>("GET", `${A}/records/LNT-FB-1`)).body.question?.uiState).toBe("closed");
+  });
+
+  it("rejects a repeatable question without a response form", async () => {
+    const t = await setup();
+    const r = await t.call("PUT", `${A}/records/LNT-FB-2`, { sectionId: "qs", record: box({ requiresResponse: false, answerSchema: undefined }) });
+    expect(r.status).toBe(422);
+  });
+
+  it("publishes a staged feedback answer after a crash", async () => {
+    const root = dataRoot();
+    const t = await setup({ root });
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() });
+    const a = await send(t, "feedback-crash", "Lost?");
+    await t.app.close();
+    const answers = path.join(root, "projects", "alpha", "communications", "answers");
+    fs.mkdirSync(path.join(answers, ".staging"), { recursive: true });
+    fs.renameSync(path.join(answers, "pending", `${a.body.answerId}.json`), path.join(answers, ".staging", `${a.body.answerId}.json`));
+    const t2 = await setup({ root });
+    const c = await t2.call<{ answerId: string }>("POST", `${A}/queue/claim`, { owner: "w" });
+    expect(c.body.answerId).toBe(a.body.answerId);
+  });
+});

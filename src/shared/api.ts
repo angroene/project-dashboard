@@ -98,6 +98,7 @@ export interface NavigationResponse {
 /** Effective question state as shown to the user, derived from the record and the answer queue. */
 export type QuestionUiState =
   | "needs-response"     // open, requiresResponse, no answer for current revision
+  | "feedback"           // open repeatable question: always takes another answer, never awaits one
   | "submitted"          // answer pending pickup
   | "processing"         // answer claimed by a consumer
   | "answered"           // record says answered outside the dashboard (no queued answer)
