@@ -43,6 +43,11 @@
   `apd daily <template> --field <id>` return the current value, also before the scheduler has created the day.
 - A floating "Back to top" button after scrolling down.
 
+### Fixed
+
+- Dialogs fit small phone screens: they scroll inside themselves and keep their buttons visible at the bottom (the
+  Excel import confirm button was hidden behind the browser bar).
+
 ### Upgrade notes
 
 Four changes can break existing setups. All are deliberate security or integrity changes, and there is no switch to
