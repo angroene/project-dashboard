@@ -4,6 +4,10 @@
 
 ### Added
 
+- Feedback boxes: a question with `"repeatable": true` takes any number of answers, each through the answer queue,
+  and never counts as needing a response (ADR 0024).
+- Skill `dashboard-request-document-review`: put an ADR, spec or other document on the dashboard for the owner's
+  Approve / Request changes, with the full text readable there.
 - Default answers for single-choice, multiple-choice, free-text and approval questions (shown, never submitted;
   ADR 0011).
 - Tracked fields on cards, comments and attachments on records, filters by field value (ADR 0012).
@@ -40,6 +44,11 @@
   reset time without anyone answering. `GET /templates/:templateId/current` (agent `read` scope) and
   `apd daily <template> --field <id>` return the current value, also before the scheduler has created the day.
 - A floating "Back to top" button after scrolling down.
+
+### Fixed
+
+- Dialogs fit small phone screens: they scroll inside themselves and keep their buttons visible at the bottom (the
+  Excel import confirm button was hidden behind the browser bar).
 
 ### Upgrade notes
 

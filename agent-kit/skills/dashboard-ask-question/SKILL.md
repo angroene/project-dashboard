@@ -54,6 +54,11 @@ node "$APD_CLI" ask --section <sectionId> --id LNT-Q-042 --json '{
 
 For long JSON write a file and pass `--file q.json`. Success prints `{"recordId","revision","created"}`.
 
+**Feedback box.** When the owner wants to send you notes whenever they like (not a question you are waiting on), add
+`"repeatable": true` to a `free-text` question, for example titled "Feedback on <subject>". It stays open, takes any
+number of answers, and never shows as needing a response. Each note arrives in `pending` like any answer. Publish it
+in the card the feedback is about, or in a card of its own at the top of the tab.
+
 ## After asking
 
 - Note the question id with your current task, then continue with work that does not depend on the answer.

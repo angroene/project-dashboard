@@ -422,6 +422,46 @@ Question statuses are fixed and set by the producer: `open` (accepts an answer),
 answer queue. Showcase: `SG-Q-003` answered, `SG-Q-004` processed, `SG-Q-005` closed. Answer JSON:
 [API.md](API.md#answervalue-one-per-field).
 
+### Document review
+
+A document the user must sign off (an ADR, spec, plan or report) is an `approval` question in a card of its own,
+for example "Documents for review". The full text goes in `bodyMarkdown`, so it can be read on a phone, and the file
+is attached for download. "Request changes" needs a reason (`requireRationaleOnReject`). A revised version is the same
+id with `questionRevision` raised, so the card asks again. Agents use the
+[`dashboard-request-document-review`](../agent-kit/skills/dashboard-request-document-review/SKILL.md) skill.
+
+<!-- example: record -->
+```json
+{
+  "schemaVersion": 1,
+  "id": "ORC-DR-ADR-0003",
+  "recordType": "question",
+  "title": "Review ADR 0003: water the orchard at dawn",
+  "summary": "New ADR, needed before the irrigation timer is set. Version: 2026-11-12.",
+  "status": "open",
+  "requiresResponse": true,
+  "questionRevision": 1,
+  "updatedAt": "2026-11-12T08:00:00Z",
+  "bodyMarkdown": "**What to check:** is the reason clear?\n\n---\n\n# ADR 0003: Water at dawn\n\nWater between 05:00 and 07:00 to lose less to evaporation.",
+  "answerSchema": { "type": "approval", "allowRationale": true, "requireRationaleOnReject": true }
+}
+```
+
+A card for it:
+
+<!-- example: section -->
+```json
+{
+  "schemaVersion": 1,
+  "id": "orc-doc-reviews",
+  "displayType": "expandable-card",
+  "title": "Documents for review",
+  "icon": "file",
+  "actions": ["copy", "open-detail", "respond", "download", "bulk-download", "mark-read"],
+  "filters": { "statuses": ["open", "answered", "processed", "closed"], "defaultStatus": "open", "sort": "updated-desc" }
+}
+```
+
 ## D. Tracked field types
 
 **Purpose:** independent typed values on every record of a card ("Reviewed", "Decision", "Available?"), each changed

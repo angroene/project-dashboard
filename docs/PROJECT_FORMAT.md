@@ -403,6 +403,10 @@ the default for that type, it is not merged:
 - Only a question with `status: "open"` accepts an answer.
 - Bump `questionRevision` whenever the question changes meaning. Answers and Excel rows for an older revision are
   rejected as stale. A revised question can be answered again.
+- `"repeatable": true` makes a **feedback box** ([ADR 0024](adr/0024-feedback-boxes.md)): while `status` is `open` it
+  takes any number of answers, each queued on its own, and never counts as needing a response. Its row starts open and
+  the form empties after each send. Process each answer as usual and leave the question `open`; any other status
+  closes the box.
 
 Answer schema types:
 

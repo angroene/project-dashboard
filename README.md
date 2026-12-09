@@ -11,7 +11,8 @@ data format depends on any of them.
 
 > **Status:** pre-release. The dashboard, API, queue, Excel round trip and examples work and are tested. The Docker
 > image and deploy script are tested on linux/amd64 and linux/arm64. The agent kit (CLI and skills) is tested against
-> the API, and all four skills were run in Claude Code and Codex CLI (see [Limitations](#limitations)).
+> the API, and the first four skills were run in Claude Code and Codex CLI; the document-review skill is not yet run in
+> a real session (see [Limitations](#limitations)).
 
 ## What it does
 
@@ -166,8 +167,8 @@ copy-and-paste walkthrough are in [docs/QUEUE.md](docs/QUEUE.md).
 ## Agents and scripts
 
 Agents on the same machine can write files; agents anywhere else use the publish API with a scoped token (one project,
-only the scopes it needs). The `agent-kit/` folder has the `apd` CLI (one file, no dependencies), four skills
-(ask a question, process answers, update progress, report issues), optional Claude Code and `AGENTS.md` snippets, and
+only the scopes it needs). The `agent-kit/` folder has the `apd` CLI (one file, no dependencies), five skills
+(ask a question, process answers, update progress, report issues, request a document review), optional Claude Code and `AGENTS.md` snippets, and
 example inputs. `npm run demo:agent` runs the whole loop on the example project. Guide:
 [docs/AGENT_INTEGRATION.md](docs/AGENT_INTEGRATION.md); skills and installation: [docs/SKILLS.md](docs/SKILLS.md).
 

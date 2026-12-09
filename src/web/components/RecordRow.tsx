@@ -57,7 +57,8 @@ function QuickField({ recordId, title, def, value }: { recordId: string; title: 
 /** One record row. Memoized: selecting or refetching one row does not re-render the others. Detail loads only when expanded. */
 export const RecordRow = memo(function RecordRow({ summary: r, selectable, selected, onSelect, focused, fieldDefs = NO_FIELDS, quickChoices = false }: Props) {
   const quick = quickEdit(quickChoices);
-  const [expanded, setExpanded] = useState(!!focused);
+  // A feedback box starts open, so its form is there without a tap.
+  const [expanded, setExpanded] = useState(!!focused || r.question?.uiState === "feedback");
   const ref = useRef<HTMLLIElement>(null);
   const detailId = useId();
   // Becoming the focused record expands the row (state adjusted during render, not in an effect).

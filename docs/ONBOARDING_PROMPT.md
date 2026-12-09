@@ -37,7 +37,7 @@ docs/ONBOARDING_PROMPT.md, docs/SKILLS.md, docs/AGENT_INTEGRATION.md in the dash
 
 Steps: (1) check the server answers (GET <url>/api/session); (2) make sure the project folder exists on the server
 with publishing enabled (I may need to create it, you cannot via the API); (3) ask me for a scoped agent token file;
-(4) install the apd CLI and the four dashboard skills for this runtime as docs/SKILLS.md says; (5) append the
+(4) install the apd CLI and the five dashboard skills for this runtime as docs/SKILLS.md says; (5) append the
 dashboard section to CLAUDE.md or AGENTS.md; (6) run the smoke test from docs/ONBOARDING_PROMPT.md: ask a question,
 wait while I answer it in the dashboard, pick it up with apd pending / claim / complete, update progress, report an
 issue; (7) tell me what to delete or close afterwards and ask before doing it.
@@ -73,7 +73,7 @@ tasks, issues, reviews and progress, and the owner answers. Work in small, check
 5. This folder may be shared by several agent sessions. Put per-session values (APD_PROJECT, APD_OWNER,
    APD_TOKEN_FILE) in this session's environment, not in shared files, and do not change anything that belongs to
    another session (their sections, token files, outbox folders).
-6. Use only the documented means: the apd CLI (agent-kit/cli/apd.mjs), the four skills, the HTTP API, and the files
+6. Use only the documented means: the apd CLI (agent-kit/cli/apd.mjs), the five skills, the HTTP API, and the files
    the docs describe. Never write records, answers or read state into the server's data folder by hand.
 7. Report honestly: show the real command output for every check; if a step fails, say which and why. Never claim a
    step worked when you did not see it work.
@@ -101,9 +101,9 @@ tasks, issues, reviews and progress, and the owner answers. Work in small, check
    this machine in `local-network` mode, the CLI also works without a token; ask me which I want.
 4. Install the CLI and skills for this runtime, as docs/SKILLS.md in the dashboard repository says:
    - Copy agent-kit/cli/apd.mjs to a stable place (for example ~/.local/share/apd/apd.mjs; needs Node 22+).
-   - Claude Code: copy the four folders from agent-kit/skills/ into this project's .claude/skills/ (or
+   - Claude Code: copy the five folders from agent-kit/skills/ into this project's .claude/skills/ (or
      ~/.claude/skills/ for all projects). Do not overwrite a skill that already exists; tell me instead.
-   - Codex CLI: copy the four folders into skills/ next to AGENTS.md (the AGENTS.md section uses those paths).
+   - Codex CLI: copy the five folders into skills/ next to AGENTS.md (the AGENTS.md section uses those paths).
    - Any other runtime: say that installation is unverified for it, copy the skills next to the instruction file,
      and point the instruction file at them.
 5. Set this session's environment. Linux/macOS (bash/zsh):
