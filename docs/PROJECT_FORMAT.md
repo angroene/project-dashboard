@@ -224,7 +224,7 @@ The project overview lists what needs the user in four groups. Each pending reco
 | Group | Pending (shown by default) | Also with "Show all" |
 |---|---|---|
 | Questions | Questions awaiting an answer (not marked `requiresAction`) | Every question with `requiresResponse`, answered or closed |
-| Actions | Records with `requiresAction` still to do: a question until it is answered, any other record until its status is in a `done` or `closed` [category](#status-workflows) | Every record with `requiresAction` |
+| Actions | Records with `requiresAction` still to do: a question until it is answered, a review while its status is in an `open` or `active` category, any other record until its status is in a `done` or `closed` [category](#status-workflows). Every `review` record counts as `requiresAction` ([ADR 0025](adr/0025-reviews-need-attention.md)) | Every record with `requiresAction`, and every review |
 | Responses | Unread questions (with `notifyUser`) that do not await an answer, for example an agent's reply on an answered question, or a notice (`requiresResponse: false`) | Those questions, read or not |
 | Updates | Unread records of other types (`notifyUser`) | Those records, read or not |
 
@@ -277,7 +277,7 @@ Required: `schemaVersion`, `id`, `recordType`, `title`, `status`, `updatedAt`.
 - Timestamps are ISO 8601 **with an offset**: `2026-11-12T16:00:00Z` or `2026-11-12T16:00:00+01:00`.
 - `notifyUser`: the record counts as an unread update until the user marks it read.
 - `requiresAction`: the record asks the user to do something and is listed under Actions
-  ([attention groups](#attention-groups)). Independent of `notifyUser`.
+  ([attention groups](#attention-groups)). Independent of `notifyUser`. A `review` record always counts as one.
 - `fields`: values of the card's [tracked fields](#tracked-fields).
 - `external`: up to 20 [external references](#external-references).
 - `occurrence`: set by the server on records made from a [recurring template](#recurring-templates); do not write it.

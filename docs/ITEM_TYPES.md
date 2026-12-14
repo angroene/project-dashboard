@@ -677,7 +677,8 @@ closed`) that drives counts and colours. `workflows.<type>` in `project.json` re
 ### Actions and updates on records
 
 - `requiresAction: true`: the record asks the user to do something and is listed under **Actions** until a question is
-  answered, or another record's status is in a `done` or `closed` category. Agents set it with
+  answered, or another record's status is in a `done` or `closed` category. A `review` record is always an action; it
+  is outstanding while it is `needs-review` or `in-review` (ADR 0025). Agents set it with
   `apd update ID --action true` and complete it with `apd update ID --status done`. Showcase: `SG-Q-013` (open action
   question), `SG-T-002` (open action task), `SG-T-003` (completed action).
 - `notifyUser: true`: the record is an unread update until the user marks it read; a new `updatedAt` makes it unread

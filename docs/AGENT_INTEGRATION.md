@@ -215,7 +215,8 @@ Output is one JSON line on stdout; errors are one JSON line on stderr (`error`, 
 - **Actions.** Set `requiresAction: true` (`apd update ID --action true`, or in the published JSON) on a record that
   asks the user to do something. It is listed under Actions until a question is answered or another record reaches a
   done or closed status, which the agent sets (`apd update ID --status done`) once it sees the work is done. Marking it
-  read does not complete it.
+  read does not complete it. A `review` record is always an action, without the flag: it counts while it is
+  `needs-review` or `in-review`, and stops counting at `changes-requested`, `approved`, `done` or `rejected`.
 - To avoid reading every record, ask the server: `apd list --section reviews --field reviewed=true --status needs-review`
   returns only matching summaries, 50 per page.
 

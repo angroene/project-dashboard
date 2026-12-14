@@ -263,11 +263,15 @@ export class Store extends EventEmitter {
     return !seen || Date.parse(seen) < Date.parse(r.updatedAt);
   }
 
-  /** Still to do for a record with requiresAction: a question until it is answered, other records until done or closed. */
+  /**
+   * Still to do for a record with requiresAction: a question until it is answered, a review while it waits on the owner
+   * (open or active, so not once changes are requested), other records until done or closed.
+   */
   isActionOutstanding(p: ProjectState, r: RecordEntry): boolean {
     if (!r.requiresAction) return false;
     if (r.recordType === "question") return this.questionUiState(p, r) === "needs-response";
     const cat = statusInfo(p.manifest, r.recordType, r.status).category;
+    if (r.recordType === "review") return cat === "open" || cat === "active";
     return cat !== "done" && cat !== "closed";
   }
 
@@ -783,7 +787,8 @@ function entryFromRecord(rec: AnyRecord, sectionId: string, file: string, sectio
     order: rec.order,
     percent: rec.percent,
     notifyUser: rec.notifyUser,
-    requiresAction: rec.requiresAction,
+    // A review always waits on the owner (ADR 0025), so it is an action whether or not the producer set the flag.
+    requiresAction: rec.requiresAction || rec.recordType === "review",
     actions: (rec.actions ?? sectionActions).filter((a) => sectionActions.includes(a) || !rec.actions),
     attachments: rec.attachments,
     fields: rec.fields,

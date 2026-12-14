@@ -125,6 +125,26 @@ describe("attention groups", () => {
     expect(await groupIds(t, "actions")).toEqual(["T2"]);
   });
 
+  it("a review waiting on the owner needs attention without requiresAction, and leaves it once changes are requested or it is decided", async () => {
+    const root = dataRoot();
+    const recs = path.join(root, "projects", "alpha", "sections", "dev", "work", "tasks", "records");
+    const review = (id: string, status: string) => ({ ...task(id, { title: `Gate report ${id}` }), recordType: "review", status });
+    writeJson(path.join(recs, "REV-1.json"), review("REV-1", "needs-review"));
+    writeJson(path.join(recs, "REV-2.json"), review("REV-2", "in-review"));
+    writeJson(path.join(recs, "REV-3.json"), review("REV-3", "approved"));
+    const t = await setup({ root });
+    expect(await groupIds(t, "actions")).toEqual(["ACT-1", "QACT", "REV-1", "REV-2"]);
+    expect(await groupIds(t, "actions", true)).toEqual(["ACT-1", "ACT-2", "QACT", "REV-1", "REV-2", "REV-3"]);
+    const card = (await t.call<ProjectCard>("GET", A)).body;
+    expect(card.outstandingActions).toBe(4);
+    expect(card.requireAttention).toBe(13);
+    // The owner's turn ends when changes are requested; it comes back when the producer asks for review again.
+    expect((await t.call("PATCH", `${A}/records/REV-1`, { status: "changes-requested" })).status).toBe(200);
+    expect(await groupIds(t, "actions")).toEqual(["ACT-1", "QACT", "REV-2"]);
+    expect((await t.call("PATCH", `${A}/records/REV-1`, { status: "needs-review" })).status).toBe(200);
+    expect(await groupIds(t, "actions")).toContain("REV-1");
+  });
+
   it("pages with a keyset cursor: every record once, even when one is added between pages", async () => {
     const t = await setup();
     const seen: string[] = [];
