@@ -4,6 +4,9 @@
 
 ### Added
 
+- ZIP archives (`.zip`) can be uploaded and attached, download only; the server never unpacks them (ADR 0026).
+- Reviews waiting on the owner (`needs-review`, `in-review`) count as actions on the project tile, in "requires
+  attention" and in `apd attention`, without `requiresAction` (ADR 0025).
 - Feedback boxes: a question with `"repeatable": true` takes any number of answers, each through the answer queue,
   and never counts as needing a response (ADR 0024).
 - Skill `dashboard-request-document-review`: put an ADR, spec or other document on the dashboard for the owner's

@@ -68,14 +68,17 @@ If two human audiences must not see each other's projects, run two server instan
 
 ## Uploads and downloads
 
-- Allowed types are an extension allowlist (images, PDF, Markdown, text, and Word/Excel/PowerPoint Open XML files),
-  checked again by content signature. The client's declared MIME type is ignored. Executables, scripts, SVG and
-  archives are rejected.
+- Allowed types are an extension allowlist (images, PDF, Markdown, text, Word/Excel/PowerPoint Open XML files and ZIP
+  archives), checked again by content signature. The client's declared MIME type is ignored. Executables, scripts, SVG
+  and other archive formats are rejected. A ZIP archive is stored and downloaded as is: the server never unpacks,
+  lists or inspects its entries, so what is inside is not checked (ADR 0026). A server can drop ZIP from the list with
+  `uploads.allowedMimeTypes`.
 - Size and count limits apply while streaming (default 20 MB per file, 10 files). Uploaded files get opaque server
   names (`<attachmentId>.<ext>`) and a metadata sidecar with a SHA-256; original file names are sanitised and only
   used for display.
 - Files are stored, never executed, and are **not virus-scanned**.
-- Only images, PDF and plain text are shown inline; everything else, including all Office files, downloads. SVG files
+- Only images, PDF and plain text are shown inline; everything else, including all Office files and ZIP archives,
+  downloads. SVG files
   that a project itself provides are served in a sandboxed context with a restrictive CSP.
 - ZIP downloads contain only attachments the API resolved for the project; entry names are generated from sanitised
   record ids and file names (no path separators, duplicates renamed), plus a `manifest.json`. Selections over 1 GB are
