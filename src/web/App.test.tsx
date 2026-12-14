@@ -3,7 +3,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { SessionInfo } from "../shared/api";
 import { App } from "./App";
-import { card, mockFetch, node, renderWithProviders, session } from "./test/utils";
+import { card, mockFetch, node, renderWithProviders, session, summary } from "./test/utils";
 
 const open: SessionInfo = { ...session, authRequired: false, authenticated: true, productName: "Example Center" };
 const locked: SessionInfo = { ...session, authRequired: true, authenticated: false, productName: "Example Center" };
@@ -170,6 +170,26 @@ describe("App", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Alpha Example" })).toBeInTheDocument();
     go("#/");
     expect(await screen.findByRole("heading", { level: 1, name: "Example Center" })).toBeInTheDocument();
+  });
+
+  it("opens the blocked records from the Blocked count, each linking to its record", async () => {
+    window.location.hash = "#/p/alpha";
+    const api = mockFetch({
+      "GET /api/session": open,
+      ...projectRoutes(),
+      "GET /api/projects/alpha": card({ id: "alpha", displayName: "Alpha Example", blocked: 1 }),
+      "GET /api/projects/alpha/blocked": { total: 1, items: [summary({ id: "T2", title: "Waiting on the build", sectionId: "cards", statusLabel: "Blocked" })] },
+    });
+    renderWithProviders(<App />);
+    const count = await screen.findByRole("button", { name: /Blocked\s*1/ });
+    expect(count).toHaveAttribute("aria-expanded", "false");
+    expect(api.count("GET", "/api/projects/alpha/blocked")).toBe(0);
+    await userEvent.click(count);
+    expect(count).toHaveAttribute("aria-expanded", "true");
+    const list = await screen.findByRole("region", { name: "Blocked" });
+    expect(within(list).getByRole("link", { name: "Waiting on the build" })).toHaveAttribute("href", "#/p/alpha?record=T2");
+    await userEvent.click(count);
+    expect(screen.queryByRole("region", { name: "Blocked" })).not.toBeInTheDocument();
   });
 
   it("shows an error note in the workspace when the project does not exist", async () => {

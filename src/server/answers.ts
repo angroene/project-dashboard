@@ -2,9 +2,11 @@
  * Answer submission and the per-project file queue:
  *   communications/answers/{pending,processing,processed,failed}/<answerId>.json  (one file per answer)
  *   communications/claims/<questionId>@r<revision>.json                          (one per answered question revision, O_EXCL)
+ *   communications/feedback-claims/<questionId>@r<revision>.<key hash>.json       (one per answer to a repeatable question)
  * The claim file is the duplicate guard across processes. Every queue transition runs under a per-project
  * in-process mutex plus an O_EXCL lock file per answer (cross-process), see ADR 0003.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -27,6 +29,10 @@ const LOCKS = ".locks";
 const STALE_LOCK_MS = 5 * 60 * 1000;
 const answersDir = (p: ProjectState, st: ProcessingState | typeof STAGING) => path.join(p.dir, ANSWERS_DIR, st);
 const claimFile = (p: ProjectState, qid: string, rev: number) => path.join(p.dir, CLAIMS_DIR, `${claimKey(qid, rev)}.json`);
+/** A repeatable question (feedback box) takes many answers per revision; each is guarded by its idempotency key. */
+const FEEDBACK_CLAIMS_DIR = path.join("communications", "feedback-claims");
+const feedbackClaimFile = (p: ProjectState, qid: string, rev: number, key: string) =>
+  path.join(p.dir, FEEDBACK_CLAIMS_DIR, `${claimKey(qid, rev)}.${createHash("sha256").update(key).digest("hex").slice(0, 32)}.json`);
 const lockFile = (p: ProjectState, answerId: string) => path.join(p.dir, ANSWERS_DIR, LOCKS, `${answerId}.lock`);
 const queueKey = (p: ProjectState) => `queue:${p.manifest.id}`;
 
@@ -70,7 +76,8 @@ export async function submitAnswer(
 
     // Idempotent replay first: a retry with the same key returns the original answer even if the
     // question has moved on since (answered/revised).
-    const cfile = claimFile(p, questionId, req.questionRevision);
+    const repeatable = !!entry.question?.repeatable;
+    const cfile = repeatable ? feedbackClaimFile(p, questionId, req.questionRevision, req.idempotencyKey) : claimFile(p, questionId, req.questionRevision);
     const existing = await readJson(cfile, 16 * 1024);
     const claim = existing.ok ? (existing.value as { answerId?: string; idempotencyKey?: string }) : null;
     const loc = claim?.answerId ? await findAnswerFile(p, claim.answerId) : null;
@@ -83,6 +90,7 @@ export async function submitAnswer(
     const q = parsed.record as QuestionRecord;
     if (!q.requiresResponse || !q.answerSchema) throw new ApiFailure(409, "not-answerable", "this question does not take a response");
     if (q.status !== "open") throw new ApiFailure(409, "not-open", `question is ${q.status}`);
+    if (q.repeatable !== repeatable) throw new ApiFailure(409, "busy", "the question is being republished; try again");
     if (req.questionRevision !== q.questionRevision) {
       throw new ApiFailure(409, "stale-revision", `question was revised (now revision ${q.questionRevision}, answer was for ${req.questionRevision})`);
     }
@@ -105,7 +113,7 @@ export async function submitAnswer(
     if (claim) {
       const hist = path.join(p.dir, "communications", "claims-history");
       await fsp.mkdir(hist, { recursive: true });
-      await renameWithRetry(cfile, path.join(hist, `${claimKey(questionId, q.questionRevision)}.${claim.answerId ?? "orphan"}.json`));
+      await renameWithRetry(cfile, path.join(hist, `${path.basename(cfile, ".json")}.${claim.answerId ?? "orphan"}.json`));
     }
 
     const attachmentIds = req.answers.flatMap((a: AnswerValue) => (a.kind === "files" ? a.attachmentIds : []));
@@ -144,7 +152,8 @@ export async function submitAnswer(
     await renameWithRetry(staged, path.join(answersDir(p, "pending"), `${answerId}.json`));
     if (attachmentIds.length) await markUploadsUsed(p, attachmentIds, answerId);
 
-    p.claims.set(claimKey(questionId, q.questionRevision), { answerId, questionId, revision: q.questionRevision, submittedAt: now });
+    // A feedback box keeps no per-revision claim: it stays open for the next answer.
+    if (!repeatable) p.claims.set(claimKey(questionId, q.questionRevision), { answerId, questionId, revision: q.questionRevision, submittedAt: now });
     p.answerStates.set(answerId, "pending");
     store.invalidate({ projectId: p.manifest.id, scopes: ["answers", "records", "projects", "navigation"], recordIds: [questionId] });
     return { answerId, processingState: "pending", replayed: false };
@@ -163,7 +172,7 @@ export async function recoverStaging(p: ProjectState): Promise<{ published: numb
     const raw = await readJson(path.join(dir, f));
     const env = raw.ok ? AnswerEnvelope.safeParse(raw.value) : null;
     const claim = env?.success ? p.claims.get(claimKey(env.data.questionId, env.data.questionRevision)) : undefined;
-    if (env?.success && claim?.answerId === answerId) {
+    if (env?.success && (claim?.answerId === answerId || (await feedbackClaimAnswerId(p, env.data)) === answerId)) {
       await fsp.mkdir(answersDir(p, "pending"), { recursive: true });
       await renameWithRetry(path.join(dir, f), path.join(answersDir(p, "pending"), f));
       p.answerStates.set(answerId, "pending");
@@ -174,6 +183,12 @@ export async function recoverStaging(p: ProjectState): Promise<{ published: numb
     }
   }
   return { published, removed };
+}
+
+async function feedbackClaimAnswerId(p: ProjectState, env: AnswerEnvelope): Promise<string | undefined> {
+  const raw = await readJson(feedbackClaimFile(p, env.questionId, env.questionRevision, env.idempotencyKey), 16 * 1024);
+  const v = raw.ok ? (raw.value as { answerId?: unknown }) : null;
+  return typeof v?.answerId === "string" ? v.answerId : undefined;
 }
 
 // ------------------------------------------------------------------ queue --

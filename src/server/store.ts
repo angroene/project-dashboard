@@ -57,6 +57,7 @@ export interface RecordEntry {
     answerType?: string;
     dueAt?: string;
     taskId?: string;
+    repeatable: boolean;
   };
 }
 
@@ -244,6 +245,8 @@ export class Store extends EventEmitter {
     if (r.recordType !== "question" || !r.question) return undefined;
     if (r.status === "closed" || r.status === "withdrawn") return "closed";
     if (!r.question.requiresResponse) return "informational";
+    // A feedback box is either open for more answers or closed; its answers never make it "answered".
+    if (r.question.repeatable) return r.status === "open" ? "feedback" : "closed";
     if (r.status === "processed") return "processed";
     const claim = p.claims.get(claimKey(r.id, r.question.revision));
     if (claim) {
@@ -260,11 +263,15 @@ export class Store extends EventEmitter {
     return !seen || Date.parse(seen) < Date.parse(r.updatedAt);
   }
 
-  /** Still to do for a record with requiresAction: a question until it is answered, other records until done or closed. */
+  /**
+   * Still to do for a record with requiresAction: a question until it is answered, a review while it waits on the owner
+   * (open or active, so not once changes are requested), other records until done or closed.
+   */
   isActionOutstanding(p: ProjectState, r: RecordEntry): boolean {
     if (!r.requiresAction) return false;
     if (r.recordType === "question") return this.questionUiState(p, r) === "needs-response";
     const cat = statusInfo(p.manifest, r.recordType, r.status).category;
+    if (r.recordType === "review") return cat === "open" || cat === "active";
     return cat !== "done" && cat !== "closed";
   }
 
@@ -284,7 +291,7 @@ export class Store extends EventEmitter {
   inAttentionHistory(r: RecordEntry, g: AttentionGroup): boolean {
     switch (g) {
       case "actions": return r.requiresAction;
-      case "questions": return !r.requiresAction && r.recordType === "question" && !!r.question?.requiresResponse;
+      case "questions": return !r.requiresAction && r.recordType === "question" && !!r.question?.requiresResponse && !r.question.repeatable;
       case "responses": return !r.requiresAction && r.recordType === "question" && (r.notifyUser || !r.question?.requiresResponse);
       case "updates": return !r.requiresAction && r.recordType !== "question" && r.notifyUser;
     }
@@ -292,6 +299,11 @@ export class Store extends EventEmitter {
 
   isActivityUnread(p: ProjectState, e: ActivityEvent): boolean {
     return !p.readState.seen[`activity:${e.id}`];
+  }
+
+  /** A non-question record whose status falls in the "blocked" category: counted as Blocked and listed behind that count. */
+  isBlocked(p: ProjectState, r: RecordEntry): boolean {
+    return r.recordType !== "question" && statusInfo(p.manifest, r.recordType, r.status).category === "blocked";
   }
 
   summary(p: ProjectState, r: RecordEntry): RecordSummary {
@@ -351,11 +363,8 @@ export class Store extends EventEmitter {
       if (this.questionUiState(p, r) === "needs-response") awaitingResponse++;
       if (this.isActionOutstanding(p, r)) { actions++; if (r.recordType !== "question") otherActions++; }
       if (this.isUnread(p, r)) unread++;
-      if (r.recordType !== "question") {
-        const cat = statusInfo(p.manifest, r.recordType, r.status).category;
-        if (cat === "blocked") blocked++;
-        else if (cat === "active") active++;
-      }
+      if (this.isBlocked(p, r)) blocked++;
+      else if (r.recordType !== "question" && statusInfo(p.manifest, r.recordType, r.status).category === "active") active++;
     }
     for (const e of p.activity) if (this.isActivityUnread(p, e)) unread++;
     let awaitingPickup = 0;
@@ -780,7 +789,8 @@ function entryFromRecord(rec: AnyRecord, sectionId: string, file: string, sectio
     order: rec.order,
     percent: rec.percent,
     notifyUser: rec.notifyUser,
-    requiresAction: rec.requiresAction,
+    // A review always waits on the owner (ADR 0025), so it is an action whether or not the producer set the flag.
+    requiresAction: rec.requiresAction || rec.recordType === "review",
     actions: (rec.actions ?? sectionActions).filter((a) => sectionActions.includes(a) || !rec.actions),
     attachments: rec.attachments,
     fields: rec.fields,
@@ -794,6 +804,7 @@ function entryFromRecord(rec: AnyRecord, sectionId: string, file: string, sectio
       answerType: rec.answerSchema?.type,
       dueAt: rec.dueAt,
       taskId: rec.taskId,
+      repeatable: rec.repeatable,
     };
     if (rec.requiresResponse && !e.actions.includes("respond")) e.actions = [...e.actions, "respond"];
   }

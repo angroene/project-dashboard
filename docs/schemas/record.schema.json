@@ -907,6 +907,10 @@
               ]
             }
           ]
+        },
+        "repeatable": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [

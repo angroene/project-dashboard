@@ -63,8 +63,8 @@ function DetailBody({ d }: { d: RecordDetail }) {
         <div className="question-area">
           {!qm ? (
             <Loading label="Loading answer form…" />
-          ) : ui === "needs-response" && d.answerSchema ? (
-            <qm.QuestionForm detail={d} />
+          ) : (ui === "needs-response" || ui === "feedback") && d.answerSchema ? (
+            <qm.QuestionForm detail={d} repeat={ui === "feedback"} />
           ) : d.submittedAnswer ? (
             <>
               <qm.SubmittedAnswerView detail={d} />

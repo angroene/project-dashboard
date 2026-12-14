@@ -6,7 +6,7 @@ import yauzl from "yauzl";
 import { makeApp, makeDataRoot, multipartBody, PNG_1x1, POST_HEADERS, question, writeJson } from "./helpers.js";
 import { safeResolve } from "../src/server/fsutil.js";
 import { claimNext, completeAnswer, failAnswer, recoverExpiredLeases } from "../src/server/answers.js";
-import type { ImportPreview, NavigationResponse, ProjectsResponse, RecordDetail, RecordPage } from "../src/shared/api.js";
+import type { BlockedResponse, ImportPreview, NavigationResponse, ProjectsResponse, RecordDetail, RecordPage } from "../src/shared/api.js";
 
 const apps: { app: { close: () => Promise<unknown> } }[] = [];
 afterEach(async () => { while (apps.length) await apps.pop()!.app.close(); });
@@ -43,6 +43,17 @@ describe("discovery and navigation", () => {
     expect(broken.available).toBe(false);
     expect(broken.unavailableReason).toMatch(/project.json/);
     expect(body.diagnosticsCount).toBeGreaterThan(0);
+  });
+
+  it("lists the records behind the Blocked count, and only those", async () => {
+    const t = await setup();
+    const card = (await t.get<ProjectsResponse>("/api/projects")).body.projects.find((p) => p.id === "alpha")!;
+    const { status, body } = await t.get<BlockedResponse>("/api/projects/alpha/blocked");
+    expect(status).toBe(200);
+    expect(body.total).toBe(card.blocked);
+    expect(body.items.map((r) => r.id)).toEqual(["T2"]);
+    expect(body.items[0]!.statusCategory).toBe("blocked");
+    expect((await t.get("/api/projects/nope/blocked")).status).toBe(404);
   });
 
   it("builds navigation from manifests, ignores invalid sections and plain folders", async () => {

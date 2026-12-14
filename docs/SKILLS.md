@@ -1,6 +1,6 @@
 # Agent skills
 
-Four portable skills in [`agent-kit/skills/`](../agent-kit/skills/) tell a coding agent **when and why** to use the
+Five portable skills in [`agent-kit/skills/`](../agent-kit/skills/) tell a coding agent **when and why** to use the
 dashboard. The deterministic work (validation, writes, queue claims, retries, offline queueing) is done by the server
 and the `apd` CLI ([AGENT_INTEGRATION.md](AGENT_INTEGRATION.md)), not by the skills.
 
@@ -10,6 +10,7 @@ and the `apd` CLI ([AGENT_INTEGRATION.md](AGENT_INTEGRATION.md)), not by the ski
 | [`dashboard-process-answers`](../agent-kit/skills/dashboard-process-answers/SKILL.md) | a work boundary (task finished, next task, blocked) | lists pending answer ids, claims, applies, completes or fails, marks the question handled |
 | [`dashboard-update-progress`](../agent-kit/skills/dashboard-update-progress/SKILL.md) | a task starts, is blocked, changes phase or finishes; project progress changes | updates task status, percent and notes, publishes events and project progress, marks actions for the owner, reads daily Yes / No settings (`apd daily`) |
 | [`dashboard-report-issue`](../agent-kit/skills/dashboard-report-issue/SKILL.md) | a defect, a failing test run, a finished review | uploads evidence, publishes issues and reviews with severity and reproducibility, keeps statuses honest |
+| [`dashboard-request-document-review`](../agent-kit/skills/dashboard-request-document-review/SKILL.md) | a document (ADR, spec, design note, plan, report) needs the owner's sign-off | publishes the full text plus the file as an Approve / Request changes question, applies the verdict, re-asks a revised version as a new revision |
 
 Each skill is a `SKILL.md` with a short `name` and `description` (the only part an agent runtime loads up front) and
 instructions that load when the skill is used. They contain no project names, paths or tokens.
@@ -20,7 +21,7 @@ Nothing is installed automatically, and nothing here edits an existing `CLAUDE.m
 Apply these steps only in a project whose owner agreed to it.
 
 1. Copy the CLI somewhere stable, e.g. `~/.local/share/apd/apd.mjs` (one file, Node 22+).
-2. Copy the four skill folders into the project's `.claude/skills/` (this project only) or `~/.claude/skills/`
+2. Copy the five skill folders into the project's `.claude/skills/` (this project only) or `~/.claude/skills/`
    (all your projects). Skills with the same name already there are not overwritten by this step if you copy with
    `cp -rn` (POSIX) or check first.
 3. Provide the environment to the agent session, e.g. in the shell that starts Claude Code:
@@ -45,7 +46,7 @@ Apply these steps only in a project whose owner agreed to it.
 The skills are plain Markdown and the CLI is plain Node, so any agent that can run a shell command can use them.
 [`agent-kit/codex/AGENTS.snippet.md`](../agent-kit/codex/AGENTS.snippet.md) is an `AGENTS.md` section for Codex-style
 runtimes that read `AGENTS.md`; it points the agent at the same skill files and CLI. Its paths (`skills/...`) are
-relative to the folder holding `AGENTS.md`: copy the four skill folders into a `skills/` folder next to it, or edit
+relative to the folder holding `AGENTS.md`: copy the five skill folders into a `skills/` folder next to it, or edit
 the paths.
 
 Codex on Windows: with `-s workspace-write` and the default (elevated) Windows sandbox, every shell command failed in a
@@ -65,7 +66,7 @@ non-interactive run because the sandbox helper needs an elevation prompt. `-c 'w
 
 - The CLI, the server endpoints and the full agent loop are covered by automated tests (`test/cli.test.ts`,
   `test/agent-api.test.ts`) and by `npm run demo:agent`.
-- All four skills were run in real agent sessions against a loopback dashboard with a token-mode server, a scoped
+- The first four skills were run in real agent sessions (`dashboard-request-document-review`, added later, was not) against a loopback dashboard with a token-mode server, a scoped
   agent token and the example data, each from a plain task description (the skill was not named):
   - Claude Code 2.1.325 (`claude -p --model haiku`, tools limited to `Bash(node:*)`, `Read`, `Skill`): it selected each
     skill itself. It asked a question linked to a task; claimed, applied and completed the answer and set the question

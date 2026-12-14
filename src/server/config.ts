@@ -18,6 +18,8 @@ export const DEFAULT_UPLOAD_TYPES: Record<string, string[]> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+  // Download only: never opened inline or unpacked by the server (ADR 0026).
+  "application/zip": [".zip"],
 };
 
 export const AUTH_MODES = ["required", "local-network", "disabled"] as const;

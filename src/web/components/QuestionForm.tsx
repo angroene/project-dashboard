@@ -80,7 +80,8 @@ function fileProblem(file: File, def: FileDef, session: SessionInfo): string | n
 
 let uidCounter = 0;
 
-export function QuestionForm({ detail }: { detail: RecordDetail }) {
+/** `repeat`: a feedback box. After each submit the form empties and stays open for the next answer. */
+export function QuestionForm({ detail, repeat = false }: { detail: RecordDetail; repeat?: boolean }) {
   const { pid } = useProject();
   const session = useSession();
   const qc = useQueryClient();
@@ -88,8 +89,10 @@ export function QuestionForm({ detail }: { detail: RecordDetail }) {
   const schema = detail.answerSchema!;
   const fields = useMemo(() => fieldsOf(schema), [schema]);
   const formId = useId();
-  const [idempotencyKey] = useState(newIdempotencyKey);
-  const [state, setState] = useState<Record<string, FieldState>>(() => Object.fromEntries(fields.map((f) => [f.id, initialState(f.def)])));
+  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const emptyState = () => Object.fromEntries(fields.map((f) => [f.id, initialState(f.def)]));
+  const [state, setState] = useState<Record<string, FieldState>>(emptyState);
+  const [sentAt, setSentAt] = useState<string | null>(null);
   const uploaded = useRef(new Map<string, string>());
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [general, setGeneral] = useState<string | null>(null);
@@ -177,8 +180,17 @@ export function QuestionForm({ detail }: { detail: RecordDetail }) {
         answers,
         idempotencyKey,
       });
-      setDone({ at: new Date().toISOString(), res });
-      toast(`Answer to ${detail.id} submitted · awaiting pickup`);
+      if (repeat) {
+        // Ready for the next one: empty form, new key (the old key would replay this answer).
+        uploaded.current.clear();
+        setState(emptyState());
+        setIdempotencyKey(newIdempotencyKey());
+        setSentAt(new Date().toISOString());
+        toast(`Feedback sent to the project · awaiting pickup`);
+      } else {
+        setDone({ at: new Date().toISOString(), res });
+        toast(`Answer to ${detail.id} submitted · awaiting pickup`);
+      }
       applyInvalidation(qc, { projectId: pid, scopes: ["answers", "projects", "navigation"], recordIds: [detail.id] });
     } catch (err) {
       if (err instanceof ApiRequestError && err.fieldErrors.length > 0) showErrors(err.fieldErrors);
@@ -217,9 +229,14 @@ export function QuestionForm({ detail }: { detail: RecordDetail }) {
           {general}
         </p>
       )}
+      {repeat && sentAt && (
+        <p className="small muted" role="status">
+          Sent {formatAbsolute(sentAt)}. You can send more.
+        </p>
+      )}
       <div className="tools">
         <button type="submit" className="btn primary" disabled={submitting}>
-          {submitting ? "Submitting…" : "Submit response"}
+          {submitting ? "Submitting…" : repeat ? "Send feedback" : "Submit response"}
         </button>
       </div>
     </form>

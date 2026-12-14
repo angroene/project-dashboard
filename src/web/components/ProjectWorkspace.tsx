@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { NavigationResponse, NavNode, ProjectDetail, ProjectsResponse, RecordDetail } from "../../shared/api";
+import type { BlockedResponse, NavigationResponse, NavNode, ProjectDetail, ProjectsResponse, RecordDetail } from "../../shared/api";
 import { apiGet, projectApi, enc, qk } from "../api/client";
-import { buildNavIndex, ProjectContext, type ProjectCtx } from "../context";
+import { buildNavIndex, ProjectContext, useProject, type ProjectCtx } from "../context";
 import { attentionHref, homeHref, navigate, projectHref, type ProjectRoute } from "../routes";
-import { ErrorNote, Loading, Pill, ProgressSummaryView } from "./common";
+import { ErrorNote, Loading, Pill, ProgressSummaryView, TimeAgo } from "./common";
 import { SectionContent, TabBar, TabPanel, WorkAreas } from "./Navigation";
 import { CardPanel, PinnedCard, StandaloneRecord } from "./CardPanel";
 import { preloadDetailChunks } from "./RecordDetail";
@@ -165,6 +165,8 @@ export function ProjectWorkspace({ route }: { route: ProjectRoute }) {
 
 function ProjectHeader({ project: p }: { project: ProjectDetail }) {
   const need = p.requireAttention ?? p.awaitingResponse;
+  const [showBlocked, setShowBlocked] = useState(false);
+  const blockedId = useId();
   return (
     <>
       <div className="hero">
@@ -199,13 +201,51 @@ function ProjectHeader({ project: p }: { project: ProjectDetail }) {
           </div>
         )}
         {p.blocked > 0 && (
-          <div className="stat stat-danger">
+          <button type="button" className="stat stat-danger stat-link" aria-expanded={showBlocked} aria-controls={blockedId} onClick={() => setShowBlocked((o) => !o)}>
             <span>Blocked</span>
             <strong>{p.blocked}</strong>
-          </div>
+          </button>
         )}
       </div>
+      {p.blocked > 0 && showBlocked && <BlockedList id={blockedId} />}
     </>
+  );
+}
+
+/** The records behind the Blocked count, each linking to the record in its tab. */
+function BlockedList({ id }: { id: string }) {
+  const { pid, navIndex } = useProject();
+  const q = useQuery({ queryKey: qk.blocked(pid), queryFn: ({ signal }) => apiGet<BlockedResponse>(`${projectApi(pid)}/blocked`, signal) });
+  return (
+    <section id={id} className="panel blocked-list" aria-label="Blocked">
+      {q.isPending && <Loading />}
+      {q.isError && <ErrorNote error={q.error} onRetry={() => void q.refetch()} />}
+      {q.data && q.data.items.length === 0 && <p className="muted">Nothing is blocked.</p>}
+      {q.data && q.data.items.length > 0 && (
+        <ul className="list" role="list">
+          {q.data.items.map((r) => {
+            const entry = navIndex.get(r.sectionId);
+            return (
+              <li key={r.id} className="list-item">
+                <a href={projectHref(pid, entry?.tabPath ?? [], r.id)} className="list-link">
+                  {r.title}
+                </a>
+                <div className="list-meta small muted">
+                  <span className="mono">{r.id}</span>
+                  {entry && <span> · {entry.node.title}</span>}
+                  <span> · {r.statusLabel}</span>
+                  <span>
+                    {" "}
+                    · <TimeAgo iso={r.updatedAt} />
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {q.data && q.data.total > q.data.items.length && <p className="small muted">Showing {q.data.items.length} of {q.data.total}.</p>}
+    </section>
   );
 }
 

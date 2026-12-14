@@ -27,6 +27,7 @@ Producer and consumer are usually the same program, but they do not have to be.
 | Question record files (`sections/**/records/*.json`) | the producer | The dashboard only reads them. |
 | Answer files (`communications/answers/<state>/*.json`) | the dashboard backend | Producers and consumers change them only through the queue API or `scripts/queue.ts`, never by hand. |
 | Claim files (`communications/claims/*.json`) | the dashboard backend | One per answered question revision; the duplicate guard. |
+| Feedback claims (`communications/feedback-claims/*.json`) | the dashboard backend | One per answer to a repeatable question (feedback box), keyed by its idempotency key ([ADR 0024](adr/0024-feedback-boxes.md)). |
 
 ## Answer states
 
