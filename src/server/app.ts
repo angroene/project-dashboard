@@ -8,7 +8,7 @@ import fastifyStatic from "@fastify/static";
 import yazl from "yazl";
 import { z } from "zod";
 import type {
-  ActivityPage, AttentionGroup, AttentionPage, AttentionResponse, DiagnosticsResponse, ImportCommitResponse, MarkReadResponse, NavigationResponse,
+  ActivityPage, AttentionGroup, AttentionPage, AttentionResponse, BlockedResponse, DiagnosticsResponse, ImportCommitResponse, MarkReadResponse, NavigationResponse,
   ProgressResponse, ProjectsResponse, RecordDetail, RecordPage, SessionInfo, SubmitAnswerResponse, TemplateCurrent, TemplateSummary, UploadResponse, ZipPreflight,
 } from "../shared/api.js";
 import { ATTENTION_GROUPS } from "../shared/api.js";
@@ -27,6 +27,7 @@ import { storeUpload, UploadRejected } from "./uploads.js";
 import { buildWorkbook, commitImport, previewImport } from "./xlsx.js";
 
 const MAX_SSE_CLIENTS = 50;
+const BLOCKED_LIST_MAX = 100;
 const byDue = (a: RecordEntry, b: RecordEntry) => (a.question?.dueAt ?? "9999").localeCompare(b.question?.dueAt ?? "9999") || b.updatedAt.localeCompare(a.updatedAt);
 interface AttentionKey { pend: number; due: string; upd: string; id: string }
 const cmpAttention = (a: AttentionKey, b: AttentionKey) => a.pend - b.pend || a.due.localeCompare(b.due) || b.upd.localeCompare(a.upd) || a.id.localeCompare(b.id);
@@ -364,6 +365,13 @@ export async function buildApp(cfg: Config, opts: { logger?: boolean } = {}): Pr
       totals,
       unreadActivity: p.activity.reduce((n, e) => n + (store.isActivityUnread(p, e) ? 1 : 0), 0),
     };
+  });
+
+  app.get<{ Params: { projectId: string } }>("/api/projects/:projectId/blocked", async (req): Promise<BlockedResponse> => {
+    const p = project(req.params.projectId);
+    const rows = [...p.records.values()].filter((r) => store.isBlocked(p, r));
+    rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id));
+    return { total: rows.length, items: rows.slice(0, BLOCKED_LIST_MAX).map((r) => store.summary(p, r)) };
   });
 
   app.get<{ Params: { projectId: string; group: string }; Querystring: { all?: string; cursor?: string; limit?: string } }>(

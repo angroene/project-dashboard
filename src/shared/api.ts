@@ -279,6 +279,12 @@ export interface AttentionResponse {
   unreadActivity: number;
 }
 
+/** GET /api/projects/:projectId/blocked: the records behind the Blocked count, newest first (at most 100 listed). */
+export interface BlockedResponse {
+  total: number;
+  items: RecordSummary[];
+}
+
 export const ATTENTION_GROUPS = ["questions", "actions", "responses", "updates"] as const;
 /** Questions = awaiting an answer; actions = records with requiresAction; responses = unread questions; updates = other unread records. */
 export type AttentionGroup = (typeof ATTENTION_GROUPS)[number];

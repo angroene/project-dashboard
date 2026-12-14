@@ -1360,7 +1360,10 @@ label.upload:has(+ .file-input:focus-visible) {
 .pill-link { text-decoration: none; }
 .pill-link:hover { text-decoration: underline; }
 a.stat-link { color: inherit; text-decoration: none; }
-a.stat-link:hover, a.stat-link:focus-visible { border-color: var(--accent-line); }
+a.stat-link:hover, a.stat-link:focus-visible, button.stat-link:hover, button.stat-link:focus-visible { border-color: var(--accent-line); }
+/* The Blocked count is a button (it opens a list in place), styled like the linked counts. */
+button.stat-link { color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.blocked-list { margin-top: 12px; }
 
 /* Attention groups */
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

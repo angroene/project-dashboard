@@ -4,6 +4,8 @@
 
 ### Added
 
+- The Blocked count in a project's header opens the list of blocked records, each linking to its record
+  (`GET /api/projects/:projectId/blocked`, ADR 0027).
 - ZIP archives (`.zip`) can be uploaded and attached, download only; the server never unpacks them (ADR 0026).
 - Reviews waiting on the owner (`needs-review`, `in-review`) count as actions on the project tile, in "requires
   attention" and in `apd attention`, without `requiresAction` (ADR 0025).

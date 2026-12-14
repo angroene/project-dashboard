@@ -301,6 +301,11 @@ export class Store extends EventEmitter {
     return !p.readState.seen[`activity:${e.id}`];
   }
 
+  /** A non-question record whose status falls in the "blocked" category: counted as Blocked and listed behind that count. */
+  isBlocked(p: ProjectState, r: RecordEntry): boolean {
+    return r.recordType !== "question" && statusInfo(p.manifest, r.recordType, r.status).category === "blocked";
+  }
+
   summary(p: ProjectState, r: RecordEntry): RecordSummary {
     const info = statusInfo(p.manifest, r.recordType, r.status);
     const s: RecordSummary = {
@@ -358,11 +363,8 @@ export class Store extends EventEmitter {
       if (this.questionUiState(p, r) === "needs-response") awaitingResponse++;
       if (this.isActionOutstanding(p, r)) { actions++; if (r.recordType !== "question") otherActions++; }
       if (this.isUnread(p, r)) unread++;
-      if (r.recordType !== "question") {
-        const cat = statusInfo(p.manifest, r.recordType, r.status).category;
-        if (cat === "blocked") blocked++;
-        else if (cat === "active") active++;
-      }
+      if (this.isBlocked(p, r)) blocked++;
+      else if (r.recordType !== "question" && statusInfo(p.manifest, r.recordType, r.status).category === "active") active++;
     }
     for (const e of p.activity) if (this.isActivityUnread(p, e)) unread++;
     let awaitingPickup = 0;
