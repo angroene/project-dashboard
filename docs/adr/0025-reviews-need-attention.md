@@ -23,6 +23,8 @@ did not know the reviews were waiting ("I didn't know it was there for review, s
 - Reviews already waiting in `needs-review` start counting when this version is deployed.
 - A review explicitly marked `requiresAction` in `changes-requested` no longer counts as outstanding (before, every
   status except done and closed did). The producer is the one who acts in that state.
+- Like every `requiresAction` record (ADR 0021), a review that no longer waits but is unread is listed under Updates;
+  once read, "Show all" lists it under Actions, not Updates.
 - Agents do not need to pair a review with a question to make the owner see it. A review that needs a formal
   Approve / Request changes answer with documents to read still goes through the document review skill (a question).
 

@@ -899,11 +899,16 @@ await walk(15, "Attention groups: counts, deep link, Show all, Mark selected as 
   await group.locator(".attention-item").first().waitFor();
   await until("deep link focuses the Updates group", async () => page.evaluate((id) => document.activeElement?.closest(`#${id}`) != null, `attention-${MW}-updates`), 5000);
   expect(!(await panel.getByRole("checkbox", { name: "Show all" }).isChecked()), "Show all must be off on open");
-  // Mark one unread update read: only read state changes.
-  const firstId = await group.locator(".attention-item a.list-link").first().getAttribute("href");
-  const rid = new URLSearchParams((firstId ?? "").split("?")[1]).get("record")!;
+  // Mark one unread plain update read: only read state changes. Reviews and requiresAction records are actions
+  // (ADR 0021, ADR 0025): once read, their history is under Actions, so they are not used for the Updates check.
+  const pendingUpdates = await api<{ items: { id: string; recordType: string; requiresAction?: boolean }[] }>(`/api/projects/${MW}/attention/updates?limit=100`);
+  const plain = pendingUpdates.items.find((r) => !r.requiresAction && r.recordType !== "review");
+  expect(plain != null, "fixtures need an unread update that is not an action");
+  const rid = plain.id;
+  const item = group.locator(".attention-item", { has: page.locator(`a.list-link[href*="record=${rid}"]`) });
+  await item.waitFor();
   const before = await api<RecordDetail>(`/api/projects/${MW}/records/${rid}`);
-  await group.locator(".attention-item").first().getByRole("checkbox").check();
+  await item.getByRole("checkbox").check();
   await group.getByRole("button", { name: "Mark selected as read (1)" }).click();
   await until("updates count down by one", async () => (await api<{ counts: Record<string, number> }>(`/api/projects/${MW}/attention`)).counts.updates === att.counts.updates - 1);
   await until("chip follows", async () => ((await panel.locator(".attention-chip", { hasText: "Updates" }).locator("strong").textContent()) ?? "") === String(att.counts.updates - 1));
