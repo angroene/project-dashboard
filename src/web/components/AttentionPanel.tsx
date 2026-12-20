@@ -36,6 +36,16 @@ export function AttentionPanel() {
   const pendingTotal = counts ? ATTENTION_GROUPS.reduce((n, g) => n + counts[g], 0) : 0;
   const shown = d ? ATTENTION_GROUPS.filter((g) => (showAll ? d.totals[g] : d.counts[g]) > 0) : [];
 
+  const landing = d && focus ? landingFor(focus, shown, d.unreadActivity) : null;
+  useEffect(() => {
+    if (landing !== "activity" || landedByReload()) return;
+    const raf = requestAnimationFrame(() => {
+      document.getElementById(`activity-${pid}`)?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      navigate(window.location.hash.replace(/([?&])attention=[^&]*&?/, "$1").replace(/[?&]$/, ""), { replace: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [landing, pid]);
+
   // A deep link (?attention=<group>) opens the panel; the group scrolls itself into view.
   const [seenFocus, setSeenFocus] = useState(focus);
   if (focus !== seenFocus) {
@@ -98,11 +108,24 @@ export function AttentionPanel() {
         )}
         {d && showAll && shown.length === 0 && <p className="muted">Nothing here yet.</p>}
         {shown.map((g) => (
-          <GroupView key={`${g}-${showAll}`} group={g} all={showAll} count={showAll ? d!.totals[g] : d!.counts[g]} pending={d!.counts[g]} focused={focus === g} />
+          <GroupView key={`${g}-${showAll}`} group={g} all={showAll} count={showAll ? d!.totals[g] : d!.counts[g]} pending={d!.counts[g]} focused={landing === g} />
         ))}
       </div>
     </section>
   );
+}
+
+/**
+ * Where a deep link to a group lands. The header's "Unread updates" counts unread questions (listed under Responses)
+ * and unread activity events (in Recent activity) as well as the Updates group, so a link to an empty Updates group
+ * goes on to Responses, then to the activity panel, then to any group with items. Other groups land on themselves.
+ */
+export function landingFor(focus: AttentionGroup, shown: readonly AttentionGroup[], unreadActivity: number): AttentionGroup | "activity" | null {
+  if (shown.includes(focus)) return focus;
+  if (focus !== "updates") return null;
+  if (shown.includes("responses")) return "responses";
+  if (unreadActivity > 0) return "activity";
+  return shown[0] ?? "activity";
 }
 
 const groupAnchor = (pid: string, g: AttentionGroup) => `attention-${pid}-${g}`;

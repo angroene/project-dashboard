@@ -52,6 +52,8 @@
 
 ### Fixed
 
+- "Unread updates" in a project's header went nowhere when the unread items were questions or activity events:
+  it now lands on Updates, else Responses, else Recent activity.
 - Dialogs fit small phone screens: they scroll inside themselves and keep their buttons visible at the bottom (the
   Excel import confirm button was hidden behind the browser bar).
 
