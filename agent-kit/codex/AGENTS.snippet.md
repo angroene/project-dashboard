@@ -16,6 +16,7 @@ Read the matching instruction file before acting (paths relative to where the ag
 | You finished a task, are about to start one, or are blocked on a question | `skills/dashboard-process-answers/SKILL.md` |
 | A task starts, changes phase, is blocked or finishes | `skills/dashboard-update-progress/SKILL.md` |
 | You found a defect, a test run failed, or you finished a review | `skills/dashboard-report-issue/SKILL.md` |
+| A document (ADR, spec, plan) needs the owner's sign-off | `skills/dashboard-request-document-review/SKILL.md` |
 
 Rules: check for answers only at work boundaries, never in a loop; never acknowledge an answer you did not apply;
 never mark a fix verified without evidence; if the dashboard is unreachable, say so in one line and continue.

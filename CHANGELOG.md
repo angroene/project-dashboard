@@ -4,6 +4,15 @@
 
 ### Added
 
+- The Blocked count in a project's header opens the list of blocked records, each linking to its record
+  (`GET /api/projects/:projectId/blocked`, ADR 0027).
+- ZIP archives (`.zip`) can be uploaded and attached, download only; the server never unpacks them (ADR 0026).
+- Reviews waiting on the owner (`needs-review`, `in-review`) count as actions on the project tile, in "requires
+  attention" and in `apd attention`, without `requiresAction` (ADR 0025).
+- Feedback boxes: a question with `"repeatable": true` takes any number of answers, each through the answer queue,
+  and never counts as needing a response (ADR 0024).
+- Skill `dashboard-request-document-review`: put an ADR, spec or other document on the dashboard for the owner's
+  Approve / Request changes, with the full text readable there.
 - Default answers for single-choice, multiple-choice, free-text and approval questions (shown, never submitted;
   ADR 0011).
 - Tracked fields on cards, comments and attachments on records, filters by field value (ADR 0012).
@@ -40,6 +49,13 @@
   reset time without anyone answering. `GET /templates/:templateId/current` (agent `read` scope) and
   `apd daily <template> --field <id>` return the current value, also before the scheduler has created the day.
 - A floating "Back to top" button after scrolling down.
+
+### Fixed
+
+- "Unread updates" in a project's header went nowhere when the unread items were questions or activity events:
+  it now lands on Updates, else Responses, else Recent activity.
+- Dialogs fit small phone screens: they scroll inside themselves and keep their buttons visible at the bottom (the
+  Excel import confirm button was hidden behind the browser bar).
 
 ### Upgrade notes
 

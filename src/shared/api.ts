@@ -98,6 +98,7 @@ export interface NavigationResponse {
 /** Effective question state as shown to the user, derived from the record and the answer queue. */
 export type QuestionUiState =
   | "needs-response"     // open, requiresResponse, no answer for current revision
+  | "feedback"           // open repeatable question: always takes another answer, never awaits one
   | "submitted"          // answer pending pickup
   | "processing"         // answer claimed by a consumer
   | "answered"           // record says answered outside the dashboard (no queued answer)
@@ -276,6 +277,12 @@ export interface AttentionResponse {
   totals: Record<AttentionGroup, number>;
   /** Unread activity events (shown in the activity panel). */
   unreadActivity: number;
+}
+
+/** GET /api/projects/:projectId/blocked: the records behind the Blocked count, newest first (at most 100 listed). */
+export interface BlockedResponse {
+  total: number;
+  items: RecordSummary[];
 }
 
 export const ATTENTION_GROUPS = ["questions", "actions", "responses", "updates"] as const;

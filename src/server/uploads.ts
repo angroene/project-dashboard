@@ -58,6 +58,7 @@ export function sniffOk(mime: string, head: Buffer): boolean {
     case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
     case "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+    case "application/zip":
       return starts([0x50, 0x4b, 0x03, 0x04]);
     case "text/markdown":
     case "text/plain":

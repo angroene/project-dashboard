@@ -35,7 +35,8 @@ Do not interrupt a task in progress to check, and never poll in a loop. One chec
    - cannot apply now, maybe later: `node "$APD_CLI" fail <answerId> --owner <name> --reason "<why>" --retry`
    - cannot apply at all, the owner must answer again: `node "$APD_CLI" fail <answerId> --owner <name> --reason "<why>"`
 6. Mark the question handled: `node "$APD_CLI" update <questionId> --status processed`
-   (or `answered` or `closed`).
+   (or `answered` or `closed`). **Not for a feedback box** (a question with `"repeatable": true`): complete each
+   answer and leave the question `open`, or it closes and takes no more notes.
 
 Daily Yes / No settings are not answers and never appear in `pending`; read them with
 `node "$APD_CLI" daily <templateId> --field <fieldId>` (skill `dashboard-update-progress`).

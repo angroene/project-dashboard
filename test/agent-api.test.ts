@@ -430,3 +430,107 @@ describe("concurrency and persistence", () => {
     expect((await t2.call<ProgressResponse>("GET", `${A}/progress`)).body.overallPercent).toBe(77);
   });
 });
+
+describe("document review (skill dashboard-request-document-review)", () => {
+  it("publishes a document as an approval question with its file, needs a reason to reject, and asks again on a new revision", async () => {
+    const t = await setup();
+    const doc = "# ADR 0007: Keep both copies\n\nOn a sync conflict keep both copies.";
+    const mp = multipartBody([{ name: "file", filename: "0007-keep-both.md", content: Buffer.from(doc), type: "text/markdown" }]);
+    const up = await t.app.inject({ method: "POST", url: `${A}/uploads`, payload: mp.payload, headers: mp.headers });
+    expect(up.statusCode).toBe(201);
+    const uploadId = up.json().attachments[0].attachmentId as string;
+    const review = (rev: number, body: string) => ({
+      recordType: "question", title: "Review ADR 0007: keep both copies", status: "open", requiresResponse: true, questionRevision: rev,
+      summary: `Version ${rev}`, bodyMarkdown: `**What to check:** is the rule clear?\n\n---\n\n${body}`,
+      attachments: [{ uploadId, title: "0007-keep-both.md" }],
+      answerSchema: { type: "approval", allowRationale: true, requireRationaleOnReject: true },
+    });
+    expect((await t.call("PUT", `${A}/records/LNT-DR-ADR-0007`, { sectionId: "qs", record: review(1, doc) })).status).toBe(201);
+    const d = await t.call<RecordDetail>("GET", `${A}/records/LNT-DR-ADR-0007`);
+    expect(d.body.bodyMarkdown).toContain("On a sync conflict keep both copies.");
+    expect(d.body.attachments[0]).toMatchObject({ id: uploadId, mimeType: "text/markdown", available: true });
+
+    const reject = (rationale?: string) => t.call("POST", `${A}/questions/LNT-DR-ADR-0007/answers`, {
+      questionRevision: 1, idempotencyKey: rationale ? "docreview-with-reason" : "docreview-no-reason",
+      answers: [{ fieldId: "response", kind: "approval", decision: "reject", ...(rationale ? { rationale } : {}) }],
+    });
+    expect((await reject()).status).toBe(422);
+    expect((await reject("Name the rejected alternative")).status).toBe(201);
+
+    // A revised document with the same schema but no new revision keeps the old answer; raising the revision asks again.
+    expect((await t.call("PUT", `${A}/records/LNT-DR-ADR-0007`, { sectionId: "qs", record: review(2, `${doc}\n\nRejected: last write wins.`) })).status).toBe(200);
+    const again = await t.call("POST", `${A}/questions/LNT-DR-ADR-0007/answers`, {
+      questionRevision: 2, idempotencyKey: "docreview-approve-2", answers: [{ fieldId: "response", kind: "approval", decision: "approve" }],
+    });
+    expect(again.status).toBe(201);
+  });
+});
+
+describe("feedback box (repeatable question)", () => {
+  const box = (extra: Record<string, unknown> = {}) => ({
+    recordType: "question", title: "Feedback on the map", status: "open", requiresResponse: true, questionRevision: 1, repeatable: true,
+    answerSchema: { type: "free-text", multiline: true }, ...extra,
+  });
+  const send = (t: Awaited<ReturnType<typeof setup>>, key: string, text: string) =>
+    t.call<{ answerId: string; replayed: boolean }>("POST", `${A}/questions/LNT-FB-1/answers`, {
+      questionRevision: 1, idempotencyKey: key, answers: [{ fieldId: "response", kind: "text", text }],
+    });
+
+  it("takes any number of answers, each queued on its own, and never needs a response", async () => {
+    const t = await setup();
+    expect((await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() })).status).toBe(201);
+    const before = (await t.call<ProjectsResponse>("GET", "/api/projects")).body.projects.find((p) => p.id === "alpha")!;
+
+    const first = await send(t, "feedback-one", "The bridge is too dark");
+    const second = await send(t, "feedback-two", "Move the crates off the path");
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body.answerId).not.toBe(first.body.answerId);
+    // A retry with the same key is the same answer, not a third one.
+    const replay = await send(t, "feedback-one", "The bridge is too dark");
+    expect(replay.body).toMatchObject({ answerId: first.body.answerId, replayed: true });
+
+    const d = await t.call<RecordDetail>("GET", `${A}/records/LNT-FB-1`);
+    expect(d.body.question?.uiState).toBe("feedback");
+    const after = (await t.call<ProjectsResponse>("GET", "/api/projects")).body.projects.find((p) => p.id === "alpha")!;
+    expect(after.awaitingResponse).toBe(before.awaitingResponse);
+
+    const claimed: string[] = [];
+    for (;;) {
+      const c = await t.call<{ answerId: string; questionId: string }>("POST", `${A}/queue/claim`, { owner: "w" });
+      if (c.status === 204) break;
+      expect(c.body.questionId).toBe("LNT-FB-1");
+      claimed.push(c.body.answerId);
+    }
+    expect(claimed.sort()).toEqual([first.body.answerId, second.body.answerId].sort());
+  });
+
+  it("stops taking answers once the producer closes it", async () => {
+    const t = await setup();
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() });
+    expect((await send(t, "feedback-open", "one")).status).toBe(201);
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box({ status: "closed" }) });
+    expect((await send(t, "feedback-closed", "two")).status).toBe(409);
+    expect((await t.call<RecordDetail>("GET", `${A}/records/LNT-FB-1`)).body.question?.uiState).toBe("closed");
+  });
+
+  it("rejects a repeatable question without a response form", async () => {
+    const t = await setup();
+    const r = await t.call("PUT", `${A}/records/LNT-FB-2`, { sectionId: "qs", record: box({ requiresResponse: false, answerSchema: undefined }) });
+    expect(r.status).toBe(422);
+  });
+
+  it("publishes a staged feedback answer after a crash", async () => {
+    const root = dataRoot();
+    const t = await setup({ root });
+    await t.call("PUT", `${A}/records/LNT-FB-1`, { sectionId: "qs", record: box() });
+    const a = await send(t, "feedback-crash", "Lost?");
+    await t.app.close();
+    const answers = path.join(root, "projects", "alpha", "communications", "answers");
+    fs.mkdirSync(path.join(answers, ".staging"), { recursive: true });
+    fs.renameSync(path.join(answers, "pending", `${a.body.answerId}.json`), path.join(answers, ".staging", `${a.body.answerId}.json`));
+    const t2 = await setup({ root });
+    const c = await t2.call<{ answerId: string }>("POST", `${A}/queue/claim`, { owner: "w" });
+    expect(c.body.answerId).toBe(a.body.answerId);
+  });
+});

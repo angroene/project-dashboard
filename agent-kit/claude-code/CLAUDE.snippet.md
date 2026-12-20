@@ -10,4 +10,6 @@ This project reports to an Agents Project Dashboard (`APD_URL`, project `APD_PRO
   `dashboard-process-answers`). Never poll in a loop.
 - Report task status, test results, issues and reviews on the dashboard (skills `dashboard-update-progress`,
   `dashboard-report-issue`); keep the chat summary to one or two lines.
+- Documents that need the owner's sign-off (ADRs, specs, plans) go to the dashboard for review (skill
+  `dashboard-request-document-review`); apply the verdict when it comes back.
 - If the dashboard is unreachable, say so in one line, keep working, and run `node "$APD_CLI" flush` later.

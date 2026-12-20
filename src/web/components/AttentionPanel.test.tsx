@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AttentionGroup, AttentionPage, RecordSummary } from "../../shared/api";
-import { AttentionPanel } from "./AttentionPanel";
+import { AttentionPanel, landingFor } from "./AttentionPanel";
 import { attentionResponse, mockFetch, node, renderWithProviders, summary } from "../test/utils";
 
 const PID = "p1";
@@ -176,6 +176,44 @@ describe("AttentionPanel", () => {
     renderWithProviders(<AttentionPanel />, { project: { pid: PID, nodes, attention: "actions" } });
     const btn = await screen.findByRole("button", { name: "Actions: 1 to do" });
     await waitFor(() => expect(btn).toHaveFocus());
+  });
+
+  it("sends an Unread updates link on to Responses when the Updates group is empty", async () => {
+    const reply = summary({ id: "Q-2", title: "Vendor answer read back", recordType: "question", unread: true, question: { uiState: "processed", revision: 1, requiresResponse: true } });
+    mockFetch({
+      [`GET ${ATTENTION}`]: attentionResponse({ counts: { questions: 0, actions: 0, responses: 1, updates: 0 } }),
+      [`GET ${groupPath("responses")}`]: pageOf("responses", [reply]),
+    });
+    renderWithProviders(<AttentionPanel />, { project: { pid: PID, nodes, attention: "updates" } });
+    const btn = await screen.findByRole("button", { name: "Responses: 1 unread" });
+    await waitFor(() => expect(btn).toHaveFocus());
+  });
+
+  it("scrolls an Unread updates link to Recent activity when only activity events are unread", async () => {
+    window.location.hash = `#/p/${PID}?attention=updates`;
+    const target = document.createElement("h2");
+    target.id = `activity-${PID}`;
+    const scrolled = vi.fn();
+    target.scrollIntoView = scrolled;
+    document.body.appendChild(target);
+    try {
+      mockFetch({ [`GET ${ATTENTION}`]: attentionResponse({ counts: { questions: 0, actions: 0, responses: 0, updates: 0 }, unreadActivity: 2 }) });
+      renderWithProviders(<AttentionPanel />, { project: { pid: PID, nodes, attention: "updates" } });
+      await waitFor(() => expect(scrolled).toHaveBeenCalled());
+      expect(window.location.hash).toBe(`#/p/${PID}`);
+    } finally {
+      target.remove();
+      window.location.hash = "";
+    }
+  });
+
+  it("chooses where an Unread updates link lands", () => {
+    expect(landingFor("updates", ["questions", "updates"], 3)).toBe("updates");
+    expect(landingFor("updates", ["questions", "responses"], 3)).toBe("responses");
+    expect(landingFor("updates", ["questions"], 2)).toBe("activity");
+    expect(landingFor("updates", ["actions"], 0)).toBe("actions");
+    expect(landingFor("updates", [], 0)).toBe("activity");
+    expect(landingFor("actions", ["questions"], 2)).toBeNull();
   });
 
   it("shows the server error and retries on request", async () => {

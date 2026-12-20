@@ -381,3 +381,24 @@ describe("configured defaults", () => {
     expect(screen.getAllByTestId("field-default")).toHaveLength(2);
   });
 });
+
+describe("QuestionForm: feedback box", () => {
+  it("empties after each send, stays open, and sends each answer with its own key", async () => {
+    const api = mockFetch({ [`POST ${SUBMIT}`]: accepted });
+    const d = detail({ id: "Q-1", title: "Feedback", recordType: "question", question: { uiState: "feedback", revision: 1, requiresResponse: true }, answerSchema: { type: "free-text", required: true, minLength: 1, maxLength: 5000, multiline: true } });
+    renderWithProviders(<QuestionForm detail={d} repeat />, { project: { pid: PID } });
+    const box = screen.getByRole("textbox", { name: "Response" });
+    const send = () => screen.getByRole("button", { name: "Send feedback" });
+    await userEvent.type(box, "First note");
+    await userEvent.click(send());
+    await screen.findByText(/You can send more/);
+    expect(box).toHaveValue("");
+    await userEvent.type(box, "Second note");
+    await userEvent.click(send());
+    await waitFor(() => expect(api.calls).toHaveLength(2));
+    const bodies = api.calls.map((c) => c.body as { idempotencyKey: string; answers: { text: string }[] });
+    expect(bodies.map((b) => b.answers[0].text)).toEqual(["First note", "Second note"]);
+    expect(bodies[0].idempotencyKey).not.toBe(bodies[1].idempotencyKey);
+    expect(screen.queryByText("Submitted · Awaiting pickup")).not.toBeInTheDocument();
+  });
+});

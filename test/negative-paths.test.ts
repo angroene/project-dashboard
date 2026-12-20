@@ -497,7 +497,7 @@ describe("3. Uploads", () => {
 
   it("rejects disallowed extensions (double, case and dotfile variants) and publishes nothing", async () => {
     const t = await setup();
-    for (const name of ["run.exe", "script.js", "page.html", "image.svg", "arch.zip", "noext", "evil.png.exe", "x.PHP", "a.png.", ".png"]) {
+    for (const name of ["run.exe", "script.js", "page.html", "image.svg", "arch.rar", "arch.tar.gz", "noext", "evil.png.exe", "x.PHP", "a.png.", ".png"]) {
       const r = await upload(t, "alpha", [{ name: "file", filename: name, content: PNG_1x1, type: "image/png" }]);
       expect(r.statusCode, name).toBe(422);
       expect(r.json().error).toBe("upload-rejected");
@@ -510,6 +510,7 @@ describe("3. Uploads", () => {
     const cases: [string, Buffer][] = [
       ["a.png", Buffer.from("GIF89a....")], ["a.jpg", PNG_1x1], ["a.gif", PNG_1x1], ["a.webp", PNG_1x1], ["a.pdf", Buffer.from("<html>")],
       ["a.docx", Buffer.from("plain text")], ["a.xlsx", PNG_1x1], ["a.pptx", Buffer.from("%PDF-1.4")], ["a.txt", Buffer.from([0x41, 0x00, 0x42])], ["a.md", Buffer.from([0x00, 0x01])],
+      ["a.zip", Buffer.from("plain text")], ["b.zip", PNG_1x1],
     ];
     for (const [name, content] of cases) {
       const r = await upload(t, "alpha", [{ name: "file", filename: name, content }]);
@@ -518,6 +519,26 @@ describe("3. Uploads", () => {
     }
     expect(stored(t.root)).toHaveLength(0);
     expect((await upload(t, "alpha", [{ name: "file", filename: "UP.PNG", content: PNG_1x1 }])).statusCode).toBe(201);
+  });
+
+  it("accepts a real zip archive as a download-only file: stored as is, never served inline", async () => {
+    const t = await setup();
+    // Smallest valid archive: one empty stored entry "a.txt" (local header, central directory, end record).
+    const zip = Buffer.from(
+      "504b03040a0000000000000000000000000000000000000000000500000061" + "2e747874" +
+        "504b01021400" + "0a0000000000000000000000000000000000000000000500000000000000000000000000000000000061" + "2e747874" +
+        "504b0506000000000100010033000000230000000000",
+      "hex",
+    );
+    const r = await upload(t, "alpha", [{ name: "file", filename: "bundle.zip", content: zip }]);
+    expect(r.statusCode, r.body).toBe(201);
+    const att = r.json().attachments[0];
+    expect(att).toMatchObject({ originalName: "bundle.zip", mimeType: "application/zip", bytes: zip.length });
+    const dl = await t.app.inject(`/api/projects/alpha/attachments/${att.attachmentId}`);
+    expect(dl.statusCode).toBe(200);
+    expect(dl.headers["content-type"]).toMatch(/^application\/zip/);
+    expect(dl.headers["content-disposition"]).toMatch(/^attachment;/);
+    expect(dl.rawPayload.equals(zip)).toBe(true);
   });
 
   it("rejects empty and oversize files, leaving no temp part, and accepts exactly the limit", async () => {

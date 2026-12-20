@@ -176,4 +176,6 @@ export const qk = {
   progress: (pid: string) => ["project", pid, "progress"] as const,
   activity: (pid: string) => ["project", pid, "activity"] as const,
   attention: (pid: string) => ["project", pid, "attention"] as const,
+  /** Under the "records" scope so every record change refreshes it. */
+  blocked: (pid: string) => ["project", pid, "records", { blocked: true }] as const,
 };
